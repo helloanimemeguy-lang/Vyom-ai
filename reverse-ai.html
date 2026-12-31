@@ -1,0 +1,942 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>RE-AI · Reverse Engineering Helper</title>
+<meta name="theme-color" content="#0b0f14" />
+<script src="https://js.puter.com/v2/"></script>
+<style>
+:root{
+  --bg:#0b0f14; --panel:#121821; --panel2:#0e141c; --line:#1f2a37;
+  --fg:#e6edf3; --muted:#8b98a5; --acc:#34d399; --acc2:#60a5fa; --err:#f87171;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--fg);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;gap:10px;
+  align-items:center;position:sticky;top:0;background:rgba(11,15,20,.92);
+  backdrop-filter:blur(8px);z-index:10}
+header h1{font-size:16px;margin:0;font-weight:700;letter-spacing:.3px}
+header .dot{width:9px;height:9px;border-radius:50%;background:var(--acc);
+  box-shadow:0 0 10px var(--acc)}
+nav{display:flex;gap:6px;padding:10px 12px;border-bottom:1px solid var(--line);
+  position:sticky;top:53px;background:rgba(11,15,20,.92);backdrop-filter:blur(8px);z-index:9}
+nav button{flex:1;padding:9px 8px;border-radius:10px;border:1px solid var(--line);
+  background:var(--panel2);color:var(--muted);font-size:13px;font-weight:600}
+nav button.on{background:var(--acc);color:#04120c;border-color:var(--acc)}
+main{padding:14px 12px 110px}
+section{display:none}
+section.on{display:block}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+  padding:12px;margin-bottom:12px}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);
+  margin:0 0 10px}
+.kv{width:100%;border-collapse:collapse;font-size:12px}
+.kv th{text-align:left;color:var(--muted);font-weight:600;padding:4px 8px 4px 0;
+  white-space:nowrap;vertical-align:top}
+.kv td{padding:4px 0;word-break:break-all}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px}
+pre{background:var(--panel2);border:1px solid var(--line);border-radius:10px;
+  padding:10px;overflow:auto;max-height:260px;font-family:ui-monospace,monospace;
+  font-size:11px;line-height:1.5;margin:0}
+input,textarea,button{font-family:inherit;font-size:14px}
+input[type=file]{width:100%;padding:12px;border:1px dashed var(--line);
+  border-radius:12px;background:var(--panel2);color:var(--fg)}
+input[type=text],input[type=password],textarea{width:100%;padding:10px 12px;
+  border-radius:10px;border:1px solid var(--line);background:var(--panel2);
+  color:var(--fg);outline:none}
+input:focus,textarea:focus{border-color:var(--acc2)}
+.btn{padding:11px 14px;border-radius:10px;border:0;background:var(--acc);
+  color:#04120c;font-weight:700;cursor:pointer}
+.btn.sec{background:var(--panel2);color:var(--fg);border:1px solid var(--line)}
+.btn:disabled{opacity:.5}
+.row{display:flex;gap:8px;align-items:center}
+.grow{flex:1}
+.pill{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);
+  color:var(--muted)}
+.pill.ok{color:var(--acc);border-color:var(--acc)}
+.pill.bad{color:var(--err);border-color:var(--err)}
+#log{font-size:11px;color:var(--muted);white-space:pre-wrap;margin-top:8px}
+.msg{padding:10px 12px;border-radius:12px;margin-bottom:10px;font-size:14px;
+  line-height:1.55;white-space:pre-wrap;word-break:break-word}
+.msg.user{background:#16202c;border:1px solid var(--line);margin-left:28px}
+.msg.ai{background:var(--panel);border:1px solid var(--line);margin-right:28px}
+.msg .who{font-size:10px;text-transform:uppercase;letter-spacing:.6px;
+  color:var(--muted);margin-bottom:6px;display:block}
+.msg.err{border-color:var(--err);color:#ffd9d9}
+.composer{position:fixed;left:0;right:0;bottom:0;
+  padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+  background:rgba(11,15,20,.96);border-top:1px solid var(--line);
+  display:none;gap:8px;align-items:flex-end;z-index:20}
+.composer.on{display:flex}
+.composer textarea{resize:none;height:44px;max-height:120px}
+.hint{font-size:11px;color:var(--muted);line-height:1.5}
+</style>
+</head>
+<body>
+
+<header>
+  <span class="dot"></span>
+  <h1>RE-AI · Reverse Engineering Helper</h1>
+</header>
+
+<nav>
+  <button data-tab="analyze" class="on">Analyze</button>
+  <button data-tab="chat">AI Chat</button>
+  <button data-tab="keys">API Keys</button>
+</nav>
+
+<main>
+  <!-- ============ ANALYZE ============ -->
+  <section id="tab-analyze" class="on">
+    <div class="card">
+      <h2>File chuno</h2>
+      <input type="file" id="file" />
+      <div class="row" style="margin-top:10px">
+        <button class="btn grow" id="btnAnalyze">Analyze</button>
+        <button class="btn sec" id="btnAsk" disabled>Ask AI</button>
+      </div>
+      <div id="log"></div>
+    </div>
+    <div id="report"></div>
+  </section>
+
+  <!-- ============ CHAT ============ -->
+  <section id="tab-chat">
+    <div id="chat"></div>
+  </section>
+
+  <!-- ============ KEYS ============ -->
+  <section id="tab-keys">
+    <div class="card">
+      <h2>Puter (free · key nahi chahiye)</h2>
+      <p class="hint">
+        Puter.js "user-pays" cloud API hai — <b>koi API key nahi</b>, bas ek baar
+        sign-in. Ye app ka <b>pehla provider</b> hai, isliye keys khali ho to bhi
+        AI kaam karta hai.
+      </p>
+      <div class="row" style="margin-top:10px">
+        <button class="btn grow" id="btnPuterSignIn">Puter Sign In</button>
+        <button class="btn sec" id="btnPuterTest">Test</button>
+      </div>
+      <div id="puterStatus" class="hint" style="margin-top:8px"></div>
+    </div>
+
+    <div class="card">
+      <h2>Baaki API Keys (optional)</h2>
+      <p class="hint">
+        Har provider mein ek ya zyada keys comma se daal sakte ho.<br>
+        Example: <span class="mono">sk-aaa,sk-bbb,sk-ccc</span><br>
+        Limit khatam hone par app apne aap agla key / agla provider try karega.
+        Keys sirf tumhare phone ke localStorage mein rehti hain.
+      </p>
+    </div>
+    <div id="keyList"></div>
+    <button class="btn" id="btnSaveKeys" style="width:100%">Save Keys</button>
+  </section>
+</main>
+
+<div class="composer" id="composer">
+  <textarea id="input" placeholder="Kuch bhi poocho… (e.g. is APK me kya permission hai?)"></textarea>
+  <button class="btn" id="btnSend">Send</button>
+</div>
+
+<script>
+/* =========================================================
+   1. UTILS
+   ========================================================= */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const hex = b => Array.from(b).map(x => x.toString(16).padStart(2,'0')).join('');
+const dec = new TextDecoder();
+
+/* =========================================================
+   2. HASHES (pure JS — koi library nahi)
+   ========================================================= */
+function md5(data){
+  const S=[7,12,17,22,7,12,17,22,7,12,17,22,7,12,17,22,
+           5,9,14,20,5,9,14,20,5,9,14,20,5,9,14,20,
+           4,11,16,23,4,11,16,23,4,11,16,23,4,11,16,23,
+           6,10,15,21,6,10,15,21,6,10,15,21,6,10,15,21];
+  const K=[]; for(let i=0;i<64;i++) K[i]=Math.floor(Math.abs(Math.sin(i+1))*4294967296);
+  let a0=0x67452301,b0=0xefcdab89,c0=0x98badcfe,d0=0x10325476;
+  const len=data.length, withPad=(((len+8)>>6)+1)<<6;
+  const m=new Uint8Array(withPad); m.set(data); m[len]=0x80;
+  const dv=new DataView(m.buffer);
+  dv.setUint32(withPad-8,(len*8)>>>0,true);
+  dv.setUint32(withPad-4,Math.floor(len/536870912),true);
+  for(let off=0;off<withPad;off+=64){
+    const M=[]; for(let i=0;i<16;i++) M[i]=dv.getUint32(off+i*4,true);
+    let A=a0,B=b0,C=c0,D=d0;
+    for(let i=0;i<64;i++){
+      let F,g;
+      if(i<16){F=(B&C)|(~B&D);g=i;}
+      else if(i<32){F=(D&B)|(~D&C);g=(5*i+1)%16;}
+      else if(i<48){F=B^C^D;g=(3*i+5)%16;}
+      else {F=C^(B|~D);g=(7*i)%16;}
+      F=(F+A+K[i]+M[g])|0;
+      A=D;D=C;C=B;
+      B=(B+((F<<S[i])|(F>>>(32-S[i]))))|0;
+    }
+    a0=(a0+A)|0;b0=(b0+B)|0;c0=(c0+C)|0;d0=(d0+D)|0;
+  }
+  const out=new Uint8Array(16), odv=new DataView(out.buffer);
+  [a0,b0,c0,d0].forEach((v,i)=>odv.setUint32(i*4,v,true));
+  return hex(out);
+}
+
+function sha1(data){
+  const K=[0x5A827999,0x6ED9EBA1,0x8F1BBCDC,0xCA62C1D6];
+  let h0=0x67452301,h1=0xEFCDAB89,h2=0x98BADCFE,h3=0x10325476,h4=0xC3D2E1F0;
+  const len=data.length, withPad=(((len+8)>>6)+1)<<6;
+  const m=new Uint8Array(withPad); m.set(data); m[len]=0x80;
+  const dv=new DataView(m.buffer);
+  dv.setUint32(withPad-8,(len*8)>>>0,false);
+  dv.setUint32(withPad-4,Math.floor(len/536870912),false);
+  for(let off=0;off<withPad;off+=64){
+    const W=[]; for(let i=0;i<16;i++) W[i]=dv.getUint32(off+i*4,false);
+    for(let i=16;i<80;i++){
+      const x=W[i-3]^W[i-8]^W[i-14]^W[i-16];
+      W[i]=((x<<1)|(x>>>(31)))>>>0;
+    }
+    let a=h0,b=h1,c=h2,d=h3,e=h4;
+    for(let i=0;i<80;i++){
+      let f,k;
+      if(i<20){f=(b&c)|(~b&d);k=K[0];}
+      else if(i<40){f=b^c^d;k=K[1];}
+      else if(i<60){f=(b&c)|(b&d)|(c&d);k=K[2];}
+      else {f=b^c^d;k=K[3];}
+      const t=((((a<<5)|(a>>>(27)))>>>0)+f+e+k+W[i])>>>0;
+      e=d;d=c;c=((b<<30)|(b>>>(2)))>>>0;b=a;a=t;
+    }
+    h0=(h0+a)>>>0;h1=(h1+b)>>>0;h2=(h2+c)>>>0;h3=(h3+d)>>>0;h4=(h4+e)>>>0;
+  }
+  const out=new Uint8Array(20), odv=new DataView(out.buffer);
+  [h0,h1,h2,h3,h4].forEach((v,i)=>odv.setUint32(i*4,v,false));
+  return hex(out);
+}
+
+function sha256(data){
+  const K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+           0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+           0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+           0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+           0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+           0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+           0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+           0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  let h0=0x6a09e667,h1=0xbb67ae85,h2=0x3c6ef372,h3=0xa54ff53a,
+      h4=0x510e527f,h5=0x9b05688c,h6=0x1f83d9ab,h7=0x5be0cd19;
+  const len=data.length, withPad=(((len+8)>>6)+1)<<6;
+  const m=new Uint8Array(withPad); m.set(data); m[len]=0x80;
+  const dv=new DataView(m.buffer);
+  dv.setUint32(withPad-8,Math.floor(len/536870912),false);
+  dv.setUint32(withPad-4,(len*8)>>>0,false);
+  const rotr=(x,n)=>((x>>>n)|(x<<(32-n)))>>>0;
+  for(let off=0;off<withPad;off+=64){
+    const W=new Array(64);
+    for(let i=0;i<16;i++) W[i]=dv.getUint32(off+i*4,false);
+    for(let i=16;i<64;i++){
+      const s0=(rotr(W[i-15],7)^rotr(W[i-15],18)^(W[i-15]>>>3))>>>0;
+      const s1=(rotr(W[i-2],17)^rotr(W[i-2],19)^(W[i-2]>>>10))>>>0;
+      W[i]=(W[i-16]+s0+W[i-7]+s1)>>>0;
+    }
+    let a=h0,b=h1,c=h2,d=h3,e=h4,f=h5,g=h6,h=h7;
+    for(let i=0;i<64;i++){
+      const S1=(rotr(e,6)^rotr(e,11)^rotr(e,25))>>>0;
+      const ch=((e&f)^(~e&g))>>>0;
+      const t1=(h+S1+ch+K[i]+W[i])>>>0;
+      const S0=(rotr(a,2)^rotr(a,13)^rotr(a,22))>>>0;
+      const maj=((a&b)^(a&c)^(b&c))>>>0;
+      const t2=(S0+maj)>>>0;
+      h=g;g=f;f=e;e=(d+t1)>>>0;d=c;c=b;b=a;a=(t1+t2)>>>0;
+    }
+    h0=(h0+a)>>>0;h1=(h1+b)>>>0;h2=(h2+c)>>>0;h3=(h3+d)>>>0;
+    h4=(h4+e)>>>0;h5=(h5+f)>>>0;h6=(h6+g)>>>0;h7=(h7+h)>>>0;
+  }
+  const out=new Uint8Array(32), odv=new DataView(out.buffer);
+  [h0,h1,h2,h3,h4,h5,h6,h7].forEach((v,i)=>odv.setUint32(i*4,v,false));
+  return hex(out);
+}
+
+/* =========================================================
+   3. FILE TYPE (magic bytes)
+   ========================================================= */
+const MAGIC=[
+  {sig:[0x7F,0x45,0x4C,0x46],type:'ELF — Linux/Android native library (.so)'},
+  {sig:[0x4D,0x5A],type:'MZ / PE — Windows EXE ya DLL'},
+  {sig:[0x50,0x4B,0x03,0x04],type:'ZIP — APK / JAR / AAB / Office / ZIP'},
+  {sig:[0x64,0x65,0x78,0x0A],type:'DEX — Android Dalvik bytecode'},
+  {sig:[0xCF,0xFA,0xED,0xFE],type:'Mach-O 64 — macOS / iOS binary'},
+  {sig:[0xCA,0xFE,0xBA,0xBE],type:'Mach-O Fat ya Java .class'},
+  {sig:[0x89,0x50,0x4E,0x47],type:'PNG image'},
+  {sig:[0xFF,0xD8,0xFF],type:'JPEG image'},
+  {sig:[0x25,0x50,0x44,0x46],type:'PDF document'},
+  {sig:[0x47,0x49,0x46,0x38],type:'GIF image'},
+  {sig:[0x1F,0x8B],type:'GZIP compressed'},
+  {sig:[0x52,0x61,0x72,0x21],type:'RAR archive'},
+  {sig:[0x37,0x7A,0xBC,0xAF],type:'7-Zip archive'},
+  {sig:[0x00,0x61,0x73,0x6D],type:'WebAssembly (WASM)'},
+  {sig:[0x4F,0x67,0x67,0x53],type:'OGG media'},
+  {sig:[0x49,0x44,0x33],type:'MP3 audio'},
+  {sig:[0x66,0x74,0x79,0x70],type:'MP4 / ISO-BMFF (offset 4)'}
+];
+function detectType(u8){
+  for(const m of MAGIC){
+    const off = m.type.startsWith('MP4') ? 4 : 0;
+    if(u8.length>=off+m.sig.length && m.sig.every((b,i)=>u8[off+i]===b)) return m.type;
+  }
+  return 'Unknown / plain text?';
+}
+
+/* =========================================================
+   4. STRINGS
+   ========================================================= */
+function asciiStrings(u8,min=5,max=3000){
+  const out=[]; let cur='';
+  for(let i=0;i<u8.length;i++){
+    const c=u8[i];
+    if(c>=32&&c<127) cur+=String.fromCharCode(c);
+    else{ if(cur.length>=min) out.push(cur); cur=''; if(out.length>=max) break; }
+  }
+  if(cur.length>=min) out.push(cur);
+  return out;
+}
+function utf16Strings(u8,min=5,max=2000){
+  const out=[]; let cur='';
+  for(let i=0;i+1<u8.length;i+=2){
+    const c=u8[i]|(u8[i+1]<<8);
+    if(c>=32&&c<127) cur+=String.fromCharCode(c);
+    else{ if(cur.length>=min) out.push(cur); cur=''; if(out.length>=max) break; }
+  }
+  if(cur.length>=min) out.push(cur);
+  return out;
+}
+
+/* =========================================================
+   5. ZIP / APK PARSER (pure JS + DecompressionStream)
+   ========================================================= */
+function zipIndex(buf){
+  const dv=new DataView(buf), u8=new Uint8Array(buf);
+  let eocd=-1;
+  const stop=Math.max(0,u8.length-66000);
+  for(let i=u8.length-22;i>=stop;i--){
+    if(dv.getUint32(i,true)===0x06054b50){eocd=i;break;}
+  }
+  if(eocd<0) throw new Error('ZIP EOCD nahi mila');
+  const count=dv.getUint16(eocd+10,true);
+  let off=dv.getUint32(eocd+16,true);
+  const entries=[];
+  for(let i=0;i<count;i++){
+    if(off+46>u8.length || dv.getUint32(off,true)!==0x02014b50) break;
+    const method=dv.getUint16(off+10,true);
+    const compSize=dv.getUint32(off+20,true);
+    const uncompSize=dv.getUint32(off+24,true);
+    const nameLen=dv.getUint16(off+28,true);
+    const extraLen=dv.getUint16(off+30,true);
+    const cmtLen=dv.getUint16(off+32,true);
+    const localOff=dv.getUint32(off+42,true);
+    const name=dec.decode(u8.subarray(off+46,off+46+nameLen));
+    entries.push({name,method,compSize,uncompSize,localOff});
+    off+=46+nameLen+extraLen+cmtLen;
+  }
+  return {entries,dv,u8};
+}
+async function zipRead(zip,e){
+  const {dv,u8}=zip, lo=e.localOff;
+  if(dv.getUint32(lo,true)!==0x04034b50) throw new Error('local header galat: '+e.name);
+  const nl=dv.getUint16(lo+26,true), el=dv.getUint16(lo+28,true);
+  const start=lo+30+nl+el;
+  const raw=u8.subarray(start,start+e.compSize);
+  if(e.method===0) return raw.slice();
+  if(e.method===8){
+    if(typeof DecompressionStream==='undefined')
+      throw new Error('DecompressionStream support nahi hai is browser me');
+    const stream=new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+  throw new Error('Compression method '+e.method+' support nahi');
+}
+
+/* =========================================================
+   6. DEX PARSER
+   ========================================================= */
+function parseDex(u8){
+  if(u8.length<0x70) return null;
+  if(dec.decode(u8.subarray(0,4))!=='dex\n') return null;
+  const dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength);
+  const version=dec.decode(u8.subarray(4,7));
+  const strCount=dv.getUint32(0x38,true);
+  const strOff=dv.getUint32(0x3C,true);
+  const typeCount=dv.getUint32(0x40,true);
+  const strings=[];
+  const limit=Math.min(strCount,15000);
+  for(let i=0;i<limit;i++){
+    const so=dv.getUint32(strOff+i*4,true);
+    let p=so, shift=0, len=0;
+    while(p<u8.length){
+      const b=u8[p++];
+      len|=(b&0x7f)<<shift;
+      if(!(b&0x80)) break;
+      shift+=7;
+    }
+    let end=p;
+    while(end<u8.length && u8[end]!==0) end++;
+    strings.push(dec.decode(u8.subarray(p,end)));
+  }
+  return {version,strCount,typeCount,strings};
+}
+
+/* =========================================================
+   7. AI PROVIDERS (rotation + auto-failover)
+   ========================================================= */
+
+/* --- Puter.js: free, koi API key nahi, pehla provider --- */
+const PUTER_PROVIDER = {
+  id:'puter', name:'Puter (free · key nahi chahiye)', def:'gpt-4o-mini',
+  needsKey:false,
+  async call(key,model,msgs,system){
+    if(typeof puter==='undefined' || !puter.ai || !puter.ai.chat)
+      throw new Error('Puter.js load nahi hua (internet/script check karo)');
+    const full=[{role:'system',content:system}].concat(msgs);
+    const res=await puter.ai.chat(full,{model});
+    // Puter response ke alag-alag shapes handle karo
+    if(typeof res==='string') return res;
+    if(res && typeof res.text==='string') return res.text;
+    if(res && res.message && typeof res.message.content==='string') return res.message.content;
+    if(res && Array.isArray(res.content))
+      return res.content.map(c=>c.text||'').join('');
+    return String(res||'');
+  }
+};
+
+function oaiCompat(base,id,name,def,extraHeaders){
+  return {
+    id,name,def,
+    async call(key,model,msgs,system){
+      const r=await fetch(base+'/chat/completions',{
+        method:'POST',
+        headers:Object.assign({
+          'content-type':'application/json',
+          'authorization':'Bearer '+key
+        },extraHeaders||{}),
+        body:JSON.stringify({
+          model,
+          max_tokens:2048,
+          messages:[{role:'system',content:system}].concat(msgs)
+        })
+      });
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok) throw new Error((j.error&&j.error.message)||('HTTP '+r.status));
+      return (j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content)||'';
+    }
+  };
+}
+
+const PROVIDERS=[
+  PUTER_PROVIDER,
+  {
+    id:'claude', name:'Claude (Anthropic)', def:'claude-sonnet-4-5',
+    async call(key,model,msgs,system){
+      const r=await fetch('https://api.anthropic.com/v1/messages',{
+        method:'POST',
+        headers:{
+          'content-type':'application/json',
+          'x-api-key':key,
+          'anthropic-version':'2023-06-01',
+          'anthropic-dangerous-direct-browser-access':'true'
+        },
+        body:JSON.stringify({model,max_tokens:2048,system,messages:msgs})
+      });
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok) throw new Error((j.error&&j.error.message)||('HTTP '+r.status));
+      return (j.content||[]).map(c=>c.text||'').join('');
+    }
+  },
+  oaiCompat('https://api.openai.com/v1','openai','OpenAI (GPT)','gpt-4o-mini'),
+  {
+    id:'gemini', name:'Gemini (Google)', def:'gemini-2.0-flash',
+    async call(key,model,msgs,system){
+      const url='https://generativelanguage.googleapis.com/v1beta/models/'+
+        encodeURIComponent(model)+':generateContent?key='+encodeURIComponent(key);
+      const r=await fetch(url,{
+        method:'POST',
+        headers:{'content-type':'application/json'},
+        body:JSON.stringify({
+          systemInstruction:{parts:[{text:system}]},
+          contents:msgs.map(m=>({
+            role:m.role==='assistant'?'model':'user',
+            parts:[{text:m.content}]
+          }))
+        })
+      });
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok) throw new Error((j.error&&j.error.message)||('HTTP '+r.status));
+      const c=j.candidates&&j.candidates[0];
+      return (c&&c.content&&c.content.parts||[]).map(p=>p.text||'').join('');
+    }
+  },
+  oaiCompat('https://api.groq.com/openai/v1','groq','Groq (fast)','llama-3.3-70b-versatile'),
+  oaiCompat('https://openrouter.ai/api/v1','openrouter','OpenRouter','deepseek/deepseek-chat',{
+    'HTTP-Referer':'https://local.re-ai','X-Title':'RE-AI'
+  }),
+  oaiCompat('https://api.deepseek.com/v1','deepseek','DeepSeek','deepseek-chat'),
+  oaiCompat('https://api.mistral.ai/v1','mistral','Mistral','mistral-large-latest'),
+  oaiCompat('https://api.together.xyz/v1','together','Together AI','meta-llama/Llama-3.3-70B-Instruct-Turbo'),
+  oaiCompat('https://api.cerebras.ai/v1','cerebras','Cerebras','llama-3.3-70b'),
+  oaiCompat('https://api.perplexity.ai','perplexity','Perplexity','sonar'),
+  oaiCompat('http://localhost:11434/v1','ollama','Ollama (local)','llama3.2')
+];
+
+/* =========================================================
+   8. KEY STORAGE
+   ========================================================= */
+const KEY_STORE='reai_keys_v1';
+function loadKeys(){
+  try{ return JSON.parse(localStorage.getItem(KEY_STORE)||'{}'); }
+  catch(e){ return {}; }
+}
+function saveKeys(o){ localStorage.setItem(KEY_STORE,JSON.stringify(o)); }
+
+/* =========================================================
+   9. ROTATION ENGINE
+   ========================================================= */
+function log(msg){
+  const el=$('#log');
+  el.textContent += msg+'\n';
+  el.scrollTop = el.scrollHeight;
+}
+
+async function askAI(messages, system){
+  const store=loadKeys();
+  const models=store.__models||{};
+  let lastErr='';
+  let tried=0;
+  for(const p of PROVIDERS){
+    const raw=(store[p.id]||[]).filter(Boolean);
+    const needsKey = p.needsKey !== false;
+    if(needsKey && !raw.length && p.id!=='ollama') continue;
+    const keysToTry = raw.length ? raw : [''];
+    const model = models[p.id] || p.def;
+    for(const k of keysToTry){
+      tried++;
+      try{
+        log('→ '+p.name+' ('+model+') …');
+        const t=await p.call(k,model,messages,system);
+        if(t && t.trim()){
+          log('✓ '+p.name+' ne jawab diya');
+          return {text:t, provider:p.name, model};
+        }
+        throw new Error('khali response');
+      }catch(e){
+        lastErr=p.name+': '+e.message;
+        log('✗ '+lastErr);
+      }
+    }
+  }
+  if(!tried) throw new Error('Koi provider available nahi. Puter sign-in karo ya "API Keys" tab me keys daalo.');
+  throw new Error('Sab providers fail ho gaye. Last: '+lastErr);
+}
+
+/* =========================================================
+   10. ANALYSIS
+   ========================================================= */
+let lastAnalysis=null;
+
+function kvRow(k,v){
+  return '<tr><th>'+esc(k)+'</th><td class="mono">'+esc(v)+'</td></tr>';
+}
+function card(title,html){
+  return '<div class="card"><h2>'+esc(title)+'</h2>'+html+'</div>';
+}
+function pre(text){
+  return '<pre>'+esc(text)+'</pre>';
+}
+
+async function analyzeFile(file){
+  const buf=await file.arrayBuffer();
+  const u8=new Uint8Array(buf);
+
+  const HASH_LIMIT=64*1024*1024;
+  const hashData = u8.length>HASH_LIMIT ? u8.subarray(0,HASH_LIMIT) : u8;
+  const hashNote = u8.length>HASH_LIMIT ? ' (pehle 64MB ka)' : '';
+
+  const info={
+    name:file.name,
+    size:file.size,
+    sizeHuman:(file.size/1024).toFixed(1)+' KB',
+    mime:file.type||'—',
+    type:detectType(u8),
+    md5:md5(hashData),
+    sha1:sha1(hashData),
+    sha256:sha256(hashData),
+    hashNote,
+    entries:null,
+    dex:null,
+    permissions:[],
+    libs:[],
+    strings:[]
+  };
+
+  let html='';
+  html+=card('Basic',
+    '<table class="kv">'+
+    kvRow('Name',info.name)+
+    kvRow('Size',info.sizeHuman+' ('+info.size+' bytes)')+
+    kvRow('MIME',info.mime)+
+    kvRow('Detected',info.type)+
+    '</table>');
+
+  html+=card('Hashes'+hashNote,
+    '<table class="kv">'+
+    kvRow('MD5',info.md5)+
+    kvRow('SHA-1',info.sha1)+
+    kvRow('SHA-256',info.sha256)+
+    '</table>');
+
+  /* ---- ZIP / APK ---- */
+  if(u8.length>4 && u8[0]===0x50 && u8[1]===0x4B){
+    try{
+      const zip=zipIndex(buf);
+      info.entries=zip.entries.map(e=>e.name);
+      const names=info.entries;
+      const dexFiles=names.filter(n=>/^classes\d*\.dex$/.test(n));
+      info.libs=names.filter(n=>n.startsWith('lib/')&&n.endsWith('.so'));
+      const hasManifest=names.includes('AndroidManifest.xml');
+      const isApk=hasManifest||dexFiles.length>0;
+
+      let zhtml='<table class="kv">'+
+        kvRow('Entries',String(names.length))+
+        kvRow('APK?',isApk?'Haan, Android app lag raha hai':'Nahi (normal ZIP/JAR)')+
+        kvRow('DEX files',dexFiles.join(', ')||'—')+
+        kvRow('Native libs',String(info.libs.length))+
+        '</table>';
+
+      const interesting=names.filter(n=>
+        n.startsWith('lib/')||n==='AndroidManifest.xml'||
+        /^classes\d*\.dex$/.test(n)||n.startsWith('META-INF/')||
+        n.startsWith('res/')||n.startsWith('assets/')
+      ).slice(0,60);
+      zhtml+='<div class="hint" style="margin:10px 0 6px">Important entries (pehle 60):</div>';
+      zhtml+=pre(interesting.join('\n')||'(kuch nahi)');
+      html+=card('ZIP / APK structure',zhtml);
+
+      /* ---- DEX ---- */
+      if(dexFiles.length){
+        try{
+          const de=zip.entries.find(e=>e.name===dexFiles[0]);
+          const dbuf=await zipRead(zip,de);
+          const d=parseDex(dbuf);
+          if(d){
+            info.dex={version:d.version,strings:d.strings.length};
+            info.strings=d.strings.slice(0,3000);
+            html+=card('classes.dex',
+              '<table class="kv">'+
+              kvRow('DEX version',d.version)+
+              kvRow('String count',String(d.strCount))+
+              kvRow('Type count',String(d.typeCount))+
+              kvRow('Parsed strings',String(d.strings.length))+
+              '</table>'+
+              pre(d.strings.slice(0,120).join('\n')));
+          }
+        }catch(e){
+          html+=card('classes.dex','<div class="hint">Parse fail: '+esc(e.message)+'</div>');
+        }
+      }
+
+      /* ---- Permissions (binary AndroidManifest heuristic) ---- */
+      if(hasManifest){
+        try{
+          const me=zip.entries.find(e=>e.name==='AndroidManifest.xml');
+          const mbuf=await zipRead(zip,me);
+          const cand=utf16Strings(mbuf,5,4000).concat(asciiStrings(mbuf,5,2000));
+          const perms=[...new Set(cand.filter(s=>
+            /^android\.permission\.[A-Z_]+$/.test(s)||
+            /^com\.google\.android\.c2dm\.permission\./.test(s)||
+            /^[a-z0-9_.]+\.permission\.[A-Z_]+$/.test(s)
+          ))];
+          info.permissions=perms;
+          html+=card('Permissions (heuristic)',
+            '<div class="hint" style="margin-bottom:8px">Binary XML se nikale gaye permission strings — '+
+            'yeh reference ke liye hain.</div>'+
+            pre(perms.join('\n')||'(koi permission string nahi mila)'));
+        }catch(e){
+          html+=card('Permissions','<div class="hint">Manifest parse fail: '+esc(e.message)+'</div>');
+        }
+      }
+
+      /* ---- Native libs ---- */
+      if(info.libs.length){
+        html+=card('Native libraries ('+info.libs.length+')',pre(info.libs.join('\n')));
+      }
+    }catch(e){
+      html+=card('ZIP parse','<div class="hint">Fail: '+esc(e.message)+'</div>');
+    }
+  }
+
+  /* ---- Strings ---- */
+  const strs=asciiStrings(u8,6,4000);
+  if(!info.strings.length) info.strings=strs;
+  const urls=[...new Set(strs.filter(s=>/^https?:\/\//.test(s)))].slice(0,80);
+  const ips=[...new Set(strs.filter(s=>/^\d{1,3}(\.\d{1,3}){3}(:\d+)?$/.test(s)))].slice(0,80);
+  const keys=[...new Set(strs.filter(s=>
+    /^(AIza[0-9A-Za-z_\-]{20,}|sk-[A-Za-z0-9_\-]{16,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})$/.test(s)
+  ))].slice(0,40);
+
+  let sh='';
+  if(urls.length) sh+='<div class="hint">URLs</div>'+pre(urls.join('\n'));
+  if(ips.length) sh+='<div class="hint" style="margin-top:8px">IPs</div>'+pre(ips.join('\n'));
+  if(keys.length) sh+='<div class="hint" style="margin-top:8px">Key-jaisi strings</div>'+pre(keys.join('\n'));
+  sh+='<div class="hint" style="margin-top:8px">Pehli 100 ASCII strings</div>'+
+      pre(strs.slice(0,100).join('\n'));
+  html+=card('Strings',sh);
+
+  lastAnalysis=info;
+  $('#report').innerHTML=html;
+  $('#btnAsk').disabled=false;
+  return info;
+}
+
+/* =========================================================
+   11. SUMMARY FOR AI CONTEXT
+   ========================================================= */
+function analysisSummary(){
+  if(!lastAnalysis) return 'Abhi koi file analyze nahi hui.';
+  const a=lastAnalysis;
+  const lines=[
+    'File: '+a.name,
+    'Size: '+a.sizeHuman,
+    'Detected type: '+a.type,
+    'MIME: '+a.mime,
+    'MD5: '+a.md5,
+    'SHA-1: '+a.sha1,
+    'SHA-256: '+a.sha256+a.hashNote
+  ];
+  if(a.entries) lines.push('ZIP entries: '+a.entries.length);
+  if(a.dex) lines.push('DEX: version '+a.dex.version+', strings '+a.dex.strings);
+  if(a.libs.length) lines.push('Native libs: '+a.libs.slice(0,20).join(', '));
+  if(a.permissions.length) lines.push('Permissions: '+a.permissions.join(', '));
+  if(a.strings.length) lines.push('Sample strings: '+a.strings.slice(0,40).join(' | '));
+  return lines.join('\n');
+}
+
+/* =========================================================
+   12. CHAT
+   ========================================================= */
+const SYSTEM_PROMPT =
+  'You are RE-AI, a reverse engineering and security analysis assistant. '+
+  'You help the user understand files, APK/DEX internals, ELF/PE binaries, '+
+  'permissions, strings, hashes and general software behaviour. '+
+  'Answer clearly and concisely. Reply in the same language the user uses '+
+  '(Hindi/Hinglish or English). Do not invent facts you cannot see in the data.';
+
+let chatHistory=[];
+
+function renderChat(){
+  const el=$('#chat');
+  if(!chatHistory.length){
+    el.innerHTML='<div class="card"><div class="hint">'+
+      'Pehle "Analyze" tab me file analyze karo, phir yahan uske baare me kuch bhi poocho. '+
+      'Ya general reverse engineering sawaal bhi pooch sakte ho. '+
+      'Puter free hai — pehli baar "API Keys" tab se sign-in kar lena.</div></div>';
+    return;
+  }
+  el.innerHTML=chatHistory.map(m=>{
+    const who = m.role==='user' ? 'Tum' : 'RE-AI';
+    const cls = m.role==='user' ? 'user' : (m.err ? 'ai err' : 'ai');
+    return '<div class="msg '+cls+'"><span class="who">'+who+'</span>'+esc(m.content)+'</div>';
+  }).join('');
+  window.scrollTo(0,document.body.scrollHeight);
+}
+
+async function sendMessage(){
+  const input=$('#input');
+  const text=input.value.trim();
+  if(!text) return;
+  input.value='';
+  chatHistory.push({role:'user',content:text});
+  renderChat();
+
+  const btn=$('#btnSend');
+  btn.disabled=true;
+  btn.textContent='…';
+
+  const context = 'Current analyzed file:\n'+analysisSummary();
+  const msgs = chatHistory.map(m=>({role:m.role,content:m.content}));
+
+  try{
+    const res=await askAI(msgs, SYSTEM_PROMPT+'\n\n'+context);
+    chatHistory.push({role:'assistant',content:res.text+'\n\n— '+res.provider});
+  }catch(e){
+    chatHistory.push({role:'assistant',content:e.message,err:true});
+  }finally{
+    btn.disabled=false;
+    btn.textContent='Send';
+    renderChat();
+  }
+}
+
+/* =========================================================
+   13. TABS
+   ========================================================= */
+document.querySelectorAll('nav button').forEach(b=>{
+  b.addEventListener('click',()=>{
+    document.querySelectorAll('nav button').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on');
+    document.querySelectorAll('section').forEach(s=>s.classList.remove('on'));
+    $('#tab-'+b.dataset.tab).classList.add('on');
+    $('#composer').classList.toggle('on', b.dataset.tab==='chat');
+    if(b.dataset.tab==='chat') renderChat();
+    window.scrollTo(0,0);
+  });
+});
+
+/* =========================================================
+   14. PUTER SIGN-IN
+   ========================================================= */
+function puterStatus(msg, ok){
+  const el=$('#puterStatus');
+  el.textContent=msg;
+  el.style.color = ok===true ? 'var(--acc)' : ok===false ? 'var(--err)' : 'var(--muted)';
+}
+
+$('#btnPuterSignIn').addEventListener('click',async ()=>{
+  if(typeof puter==='undefined'){ puterStatus('Puter.js load nahi hua — internet check karo',false); return; }
+  try{
+    puterStatus('Sign in kar rahe hain…');
+    await puter.auth.signIn();
+    puterStatus('Signed in ✓ ab AI chat aur "Test" kaam karega',true);
+  }catch(e){
+    puterStatus('Sign-in fail: '+e.message,false);
+  }
+});
+
+$('#btnPuterTest').addEventListener('click',async ()=>{
+  if(typeof puter==='undefined'){ puterStatus('Puter.js load nahi hua',false); return; }
+  puterStatus('Test chal raha hai…');
+  try{
+    const res=await PUTER_PROVIDER.call('', 'gpt-4o-mini',
+      [{role:'user',content:'Reply with exactly: OK'}],
+      'You are a test responder.');
+    puterStatus('Puter chal gaya ✓ response: '+(res||'').slice(0,60),true);
+  }catch(e){
+    puterStatus('Puter test fail: '+e.message,false);
+  }
+});
+
+/* =========================================================
+   15. KEYS UI
+   ========================================================= */
+function renderKeysUI(){
+  const store=loadKeys();
+  const models=store.__models||{};
+  const html=PROVIDERS.filter(p=>p.needsKey!==false).map(p=>{
+    const val=(store[p.id]||[]).join(',');
+    const mv=models[p.id]||'';
+    return '<div class="card">'+
+      '<h2>'+esc(p.name)+'</h2>'+
+      '<input type="password" data-key="'+p.id+'" '+
+        'placeholder="key1,key2,key3 (comma se alag)" value="'+esc(val)+'" />'+
+      '<div style="height:8px"></div>'+
+      '<input type="text" data-model="'+p.id+'" '+
+        'placeholder="model (default: '+esc(p.def)+')" value="'+esc(mv)+'" />'+
+      '</div>';
+  }).join('');
+  $('#keyList').innerHTML=html;
+}
+
+$('#btnSaveKeys').addEventListener('click',()=>{
+  const store=loadKeys();
+  store.__models = store.__models || {};
+  document.querySelectorAll('[data-key]').forEach(inp=>{
+    const id=inp.dataset.key;
+    const arr=inp.value.split(',').map(s=>s.trim()).filter(Boolean);
+    if(arr.length) store[id]=arr; else delete store[id];
+  });
+  document.querySelectorAll('[data-model]').forEach(inp=>{
+    const id=inp.dataset.model;
+    const v=inp.value.trim();
+    if(v) store.__models[id]=v; else delete store.__models[id];
+  });
+  saveKeys(store);
+  $('#btnSaveKeys').textContent='Saved ✓';
+  setTimeout(()=>{ $('#btnSaveKeys').textContent='Save Keys'; },1500);
+});
+
+/* =========================================================
+   16. ANALYZE BUTTONS
+   ========================================================= */
+$('#btnAnalyze').addEventListener('click',async ()=>{
+  const f=$('#file').files[0];
+  if(!f){ alert('Pehle ek file chuno'); return; }
+  const btn=$('#btnAnalyze');
+  btn.disabled=true; btn.textContent='Analyzing…';
+  $('#log').textContent='';
+  $('#report').innerHTML='';
+  try{
+    await analyzeFile(f);
+  }catch(e){
+    $('#report').innerHTML=card('Error','<div class="hint">'+esc(e.message)+'</div>');
+  }finally{
+    btn.disabled=false; btn.textContent='Analyze';
+  }
+});
+
+$('#btnAsk').addEventListener('click',()=>{
+  document.querySelector('nav button[data-tab="chat"]').click();
+  $('#input').value='Is file ko analyze karke batao: ye kya hai, kya karta hai, '+
+    'aur koi interesting security ya reverse engineering point dikhta hai?';
+  $('#input').focus();
+});
+
+/* =========================================================
+   17. CHAT EVENTS
+   ========================================================= */
+$('#btnSend').addEventListener('click',sendMessage);
+$('#input').addEventListener('keydown',e=>{
+  if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); sendMessage(); }
+});
+
+/* =========================================================
+   18. PWA MANIFEST (runtime injected)
+   ========================================================= */
+(function(){
+  const manifest={
+    name:'RE-AI · Reverse Engineering Helper',
+    short_name:'RE-AI',
+    start_url:'.',
+    display:'standalone',
+    background_color:'#0b0f14',
+    theme_color:'#0b0f14',
+    icons:[{
+      src:'data:image/svg+xml;base64,'+btoa(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512">'+
+        '<rect width="512" height="512" rx="96" fill="#0b0f14"/>'+
+        '<text x="256" y="330" font-size="220" text-anchor="middle" '+
+        'fill="#34d399" font-family="monospace">RE</text></svg>'
+      ),
+      sizes:'512x512',
+      type:'image/svg+xml'
+    }]
+  };
+  const blob=new Blob([JSON.stringify(manifest)],{type:'application/manifest+json'});
+  const link=document.createElement('link');
+  link.rel='manifest';
+  link.href=URL.createObjectURL(blob);
+  document.head.appendChild(link);
+})();
+
+/* =========================================================
+   19. INIT
+   ========================================================= */
+renderKeysUI();
+renderChat();
+if(typeof puter!=='undefined'){
+  puterStatus('Puter.js loaded ✓ — "Puter Sign In" dabao (free, koi key nahi)');
+}else{
+  puterStatus('Puter.js load nahi hua — internet check karo',false);
+}
+</script>
+</body>
+</html>
